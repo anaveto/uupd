@@ -44,3 +44,40 @@ func TestReleaseInhibitorsClosesDescriptors(t *testing.T) {
 		t.Fatal("second inhibitor descriptor was not closed")
 	}
 }
+
+func TestInhibitRetriesWhileSleepIsInProgress(t *testing.T) {
+	calls := 0
+	call := func(string) (dbus.UnixFD, error) {
+		calls++
+		if calls < 3 {
+			return 0, dbus.Error{Name: "org.freedesktop.login1.OperationInProgress"}
+		}
+		return 7, nil
+	}
+	fd, err := inhibit(call, "sleep", 0)
+	if err != nil || fd != 7 || calls != 3 {
+		t.Fatalf("got fd %d, err %v after %d calls; want fd 7, no error after 3 calls", fd, err, calls)
+	}
+}
+
+func TestInhibitGivesUpWhileSleepStaysInProgress(t *testing.T) {
+	calls := 0
+	call := func(string) (dbus.UnixFD, error) {
+		calls++
+		return 0, dbus.Error{Name: "org.freedesktop.login1.OperationInProgress"}
+	}
+	if _, err := inhibit(call, "sleep", 0); err == nil || calls != inhibitTries {
+		t.Fatalf("got err %v after %d calls; want an error after %d calls", err, calls, inhibitTries)
+	}
+}
+
+func TestInhibitDoesNotRetryOtherErrors(t *testing.T) {
+	calls := 0
+	call := func(string) (dbus.UnixFD, error) {
+		calls++
+		return 0, dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied"}
+	}
+	if _, err := inhibit(call, "sleep", 0); err == nil || calls != 1 {
+		t.Fatalf("got err %v after %d calls; want an error after 1 call", err, calls)
+	}
+}
