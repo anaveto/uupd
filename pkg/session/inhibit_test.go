@@ -45,29 +45,18 @@ func TestReleaseInhibitorsClosesDescriptors(t *testing.T) {
 	}
 }
 
-func TestInhibitRetriesWhileSleepIsInProgress(t *testing.T) {
+func TestInhibitWaitsWhileSleepIsInProgress(t *testing.T) {
 	calls := 0
 	call := func(string) (dbus.UnixFD, error) {
 		calls++
-		if calls < 3 {
+		if calls < 100 {
 			return 0, dbus.Error{Name: "org.freedesktop.login1.OperationInProgress"}
 		}
 		return 7, nil
 	}
 	fd, err := inhibit(call, "sleep", 0)
-	if err != nil || fd != 7 || calls != 3 {
-		t.Fatalf("got fd %d, err %v after %d calls; want fd 7, no error after 3 calls", fd, err, calls)
-	}
-}
-
-func TestInhibitGivesUpWhileSleepStaysInProgress(t *testing.T) {
-	calls := 0
-	call := func(string) (dbus.UnixFD, error) {
-		calls++
-		return 0, dbus.Error{Name: "org.freedesktop.login1.OperationInProgress"}
-	}
-	if _, err := inhibit(call, "sleep", 0); err == nil || calls != inhibitTries {
-		t.Fatalf("got err %v after %d calls; want an error after %d calls", err, calls, inhibitTries)
+	if err != nil || fd != 7 || calls != 100 {
+		t.Fatalf("got fd %d, err %v after %d calls; want fd 7, no error after 100 calls", fd, err, calls)
 	}
 }
 
