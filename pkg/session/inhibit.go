@@ -14,7 +14,6 @@ const (
 	login1Manager = "org.freedesktop.login1.Manager"
 
 	operationInProgress = "org.freedesktop.login1.OperationInProgress"
-	inhibitTries        = 30
 	inhibitRetryDelay   = time.Second
 )
 
@@ -54,17 +53,14 @@ func InhibitSuspend() (func(), error) {
 }
 
 func inhibit(call func(string) (dbus.UnixFD, error), what string, delay time.Duration) (dbus.UnixFD, error) {
-	var fd dbus.UnixFD
-	var err error
-	for range inhibitTries {
-		fd, err = call(what)
+	for {
+		fd, err := call(what)
 		var dbusErr dbus.Error
 		if !errors.As(err, &dbusErr) || dbusErr.Name != operationInProgress {
-			break
+			return fd, err
 		}
 		time.Sleep(delay)
 	}
-	return fd, err
 }
 
 func releaseInhibitors(fds []dbus.UnixFD) func() {

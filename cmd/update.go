@@ -137,7 +137,8 @@ func Update(cmd *cobra.Command, args []string) error {
 		defer releaseSuspendInhibit()
 	}
 	if err != nil {
-		slog.Warn("Failed to inhibit suspend during update", slog.Any("error", err))
+		slog.Error("Failed to inhibit suspend during update", slog.Any("error", err))
+		return err
 	}
 
 	hwCheck := conf.Checks.Hardware.Enable
